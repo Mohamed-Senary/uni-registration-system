@@ -1,0 +1,118 @@
+@page "/Registration"
+@attribute [Authorize]
+@using UI.Helpers
+@inject ReserverTokenAuthenticationStateProvider _authenticationStateProvider
+@inject RegistrationConsumer _registrationConsumer
+@inject NavigationManager Navigation
+
+<PageTitle>Online Registration</PageTitle>
+
+@if (isLoading)
+{
+    <div class="text-center py-5">
+        <i class="fas fa-sync-alt fa-spin text-primary fa-2x"></i>
+        <p class="text-muted mt-3">Loading your current timetable...</p>
+    </div>
+}
+else if (student != null)
+{
+    <div class="row justify-content-center">
+        <div class="col-xl-10 col-12">
+            <StudentInfo Student="@student" OnLogout="@Logout" />
+
+            @if (!string.IsNullOrWhiteSpace(pageError))
+            {
+                <div class="alert alert-danger" role="alert">
+                    @((MarkupString)pageError)
+                </div>
+            }
+            else
+            {
+                <RegistrationForm OnRegistered="@HandleRegistration"
+                                  OnFlushed="@HandleFlush" />
+
+                <div class="alert alert-info d-flex align-items-center" role="alert">
+                    <i class="fas fa-clock mr-2"></i>
+                    <strong class="mr-1">Registered Hours:</strong>
+                    <span>@registeredHours</span>
+                </div>
+
+                <RegistrationTimetable Registrations="@registrations" />
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private AuthenticationViewModel? student;
+    private List<CourseRegistrationViewModel> registrations = new();
+    private int registeredHours;
+    private string? pageError;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        student = await _authenticationStateProvider.GetStudentAsync();
+
+        if (student == null)
+        {
+            Navigation.NavigateTo("/Login");
+            return;
+        }
+
+        await LoadTimetableAsync();
+    }
+
+    private async Task LoadTimetableAsync()
+    {
+        pageError = null;
+        isLoading = true;
+
+        try
+        {
+            var result = await _registrationConsumer.GetTimetable();
+
+            if (result == null || result.HasErrors)
+            {
+                pageError = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while loading the current timetable.";
+                return;
+            }
+
+            if (result.Data == null)
+            {
+                pageError = "The timetable response did not contain any data.";
+                return;
+            }
+
+            registrations = result.Data.Registrations ?? new List<CourseRegistrationViewModel>();
+            registeredHours = result.Data.TotalRegisteredHrs;
+        }
+        catch
+        {
+            pageError = "A problem occurred while loading the current timetable.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void HandleRegistration(RegistrationResultViewModel result)
+    {
+        registrations.Add(result.Registration);
+        registeredHours = result.TotalRegisteredHrs;
+    }
+
+    private void HandleFlush()
+    {
+        registrations.Clear();
+        registeredHours = 0;
+    }
+
+    private async Task Logout()
+    {
+        await _authenticationStateProvider.ClearAuthenticationAsync();
+        Navigation.NavigateTo("/Login");
+    }
+}

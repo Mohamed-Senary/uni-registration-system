@@ -1,0 +1,272 @@
+@inject RegistrationConsumer _registrationConsumer
+@inject IJSRuntime js
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h5 class="m-0 font-weight-bold text-blue">Course Registration</h5>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="alert alert-danger" role="alert">
+                @((MarkupString)errorMessage)
+            </div>
+        }
+
+        <div class="form-group">
+            <label for="course">Course</label>
+            <InputSelect id="course"
+                         class="form-control"
+                         @bind-Value="selectedCourseId"
+                         @bind-Value:after="LoadSectionsAsync"
+                         disabled="@IsBusy">
+                <option value="0">Select a course...</option>
+                @foreach (var course in courses)
+                {
+                    <option value="@course.CourseId">
+                        @course.Name (@course.CreditHrs credit hours)
+                    </option>
+                }
+            </InputSelect>
+        </div>
+
+        <div class="form-group">
+            <label for="section">Section</label>
+            <InputSelect id="section"
+                         class="form-control"
+                         @bind-Value="selectedSectionId"
+                         disabled="@(selectedCourseId == 0 || isLoadingSections || IsBusy)">
+                <option value="0">
+                    @(isLoadingSections ? "Loading sections..." : "Select a section...")
+                </option>
+                @foreach (var courseSection in sections)
+                {
+                    <option value="@courseSection.SectionId">
+                        Section @courseSection.SectionId (@courseSection.EnrolledCount/@courseSection.Capacity)
+                    </option>
+                }
+            </InputSelect>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-2 mb-md-0">
+                <button type="button"
+                        class="btn btn-primary btn-block"
+                        disabled="@IsBusy"
+                        @onclick="Register">
+                    @if (isRegistering)
+                    {
+                        <i class="fas fa-sync-alt fa-spin mr-1"></i>
+                        <span>Registering...</span>
+                    }
+                    else
+                    {
+                        <i class="fas fa-plus-circle mr-1"></i>
+                        <span>Add Registration</span>
+                    }
+                </button>
+            </div>
+            <div class="col-md-6">
+                <button type="button"
+                        class="btn btn-outline-danger btn-block"
+                        disabled="@IsBusy"
+                        @onclick="Flush">
+                    @if (isFlushing)
+                    {
+                        <i class="fas fa-sync-alt fa-spin mr-1"></i>
+                        <span>Deleting registrations...</span>
+                    }
+                    else
+                    {
+                        <i class="fas fa-trash-alt mr-1"></i>
+                        <span>Delete All Registrations</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public EventCallback<RegistrationResultViewModel> OnRegistered { get; set; }
+
+    [Parameter]
+    public EventCallback OnFlushed { get; set; }
+
+    private List<CourseViewModel> courses = new();
+    private List<SectionViewModel> sections = new();
+    private int selectedCourseId;
+    private int selectedSectionId;
+    private string? errorMessage;
+    private bool isLoadingCourses;
+    private bool isLoadingSections;
+    private bool isRegistering;
+    private bool isFlushing;
+
+    private bool IsBusy =>
+        isLoadingCourses || isLoadingSections || isRegistering || isFlushing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCoursesAsync();
+    }
+
+    private async Task LoadCoursesAsync()
+    {
+        errorMessage = null;
+        isLoadingCourses = true;
+
+        try
+        {
+            var result = await _registrationConsumer.Populate();
+
+            if (result == null || result.HasErrors)
+            {
+                errorMessage = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while loading available courses.";
+                return;
+            }
+
+            courses = result.Data?.ToList() ?? new List<CourseViewModel>();
+        }
+        catch
+        {
+            errorMessage = "A problem occurred while loading available courses.";
+        }
+        finally
+        {
+            isLoadingCourses = false;
+        }
+    }
+
+    private async Task LoadSectionsAsync()
+    {
+        errorMessage = null;
+        selectedSectionId = 0;
+        sections.Clear();
+
+        if (selectedCourseId == 0)
+        {
+            return;
+        }
+
+        isLoadingSections = true;
+
+        try
+        {
+            var result = await _registrationConsumer.GetSections(selectedCourseId);
+
+            if (result == null || result.HasErrors)
+            {
+                errorMessage = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while loading course sections.";
+                return;
+            }
+
+            sections = result.Data?.ToList() ?? new List<SectionViewModel>();
+        }
+        catch
+        {
+            errorMessage = "A problem occurred while loading course sections.";
+        }
+        finally
+        {
+            isLoadingSections = false;
+        }
+    }
+
+    private async Task Register()
+    {
+        errorMessage = null;
+
+        if (selectedCourseId == 0)
+        {
+            errorMessage = "Please select a course.";
+            return;
+        }
+
+        if (selectedSectionId == 0)
+        {
+            errorMessage = "Please select a section.";
+            return;
+        }
+
+        isRegistering = true;
+
+        try
+        {
+            var result = await _registrationConsumer.Register(selectedSectionId);
+
+            if (result == null || result.HasErrors)
+            {
+                errorMessage = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while registering the course.";
+                return;
+            }
+
+            if (result.Data == null)
+            {
+                errorMessage = "The registration response did not contain any data.";
+                return;
+            }
+
+            await OnRegistered.InvokeAsync(result.Data);
+
+            selectedCourseId = 0;
+            selectedSectionId = 0;
+            sections.Clear();
+        }
+        catch
+        {
+            errorMessage = "A problem occurred while registering the course.";
+        }
+        finally
+        {
+            isRegistering = false;
+        }
+    }
+
+    private async Task Flush()
+    {
+        errorMessage = null;
+
+        var confirmed = await js.InvokeAsync<bool>(
+            "confirm",
+            "Are you sure you want to delete all current registrations?"
+        );
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        isFlushing = true;
+
+        try
+        {
+            var result = await _registrationConsumer.Flush();
+
+            if (result == null || result.HasErrors)
+            {
+                errorMessage = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while deleting registrations.";
+                return;
+            }
+
+            selectedCourseId = 0;
+            selectedSectionId = 0;
+            sections.Clear();
+
+            await OnFlushed.InvokeAsync();
+        }
+        catch
+        {
+            errorMessage = "A problem occurred while deleting registrations.";
+        }
+        finally
+        {
+            isFlushing = false;
+        }
+    }
+}

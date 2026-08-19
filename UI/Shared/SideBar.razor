@@ -1,0 +1,37 @@
+﻿@using global::Shared.UI
+@inject NavigationManager Navigation
+
+<ul class="navbar-nav bg-gradient-primary sidebar sidebar-dark accordion" id="MainSidebar">
+
+    <li class="nav-item mt-2">
+        <a class="nav-link" href="#" data-toggle="collapse" data-target="#MainMenu" aria-expanded="false" aria-controls="MainSidebar">
+            <i class="far fa-edit"></i>
+            <span>Menu</span>
+        </a>
+        <div id="MainMenu" class="collapsed collapse show" aria-labelledby="headingTwo" data-parent="#MainSidebar">
+            <div class="bg-blue py-2 collapse-inner rounded">
+                <NavLink class="collapse-item" href="ApiTest" Match="NavLinkMatch.Prefix">
+                    <i class="fas fa-fw fa-envelope-open"></i>
+                    <span>Api Test</span>
+                </NavLink>
+                <AuthorizeView>
+                    <Authorized>
+                        <NavLink class="collapse-item" href="Menu" Match="NavLinkMatch.Prefix">
+                            <i class="fas fa-list"></i>
+                            <span>Student Menu</span>
+                        </NavLink>
+                    </Authorized>
+                    <NotAuthorized>
+                        <NavLink class="collapse-item" href="Login" Match="NavLinkMatch.Prefix">
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span>Login</span>
+                        </NavLink>
+                    </NotAuthorized>
+                </AuthorizeView>
+
+            </div>
+        </div>
+    </li>
+</ul>
+@code {
+}

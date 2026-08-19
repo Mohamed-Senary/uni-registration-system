@@ -1,0 +1,41 @@
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex align-items-center justify-content-between">
+        <h5 class="m-0 font-weight-bold text-blue">Student Information</h5>
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="OnLogout">
+            <i class="fas fa-sign-out-alt mr-1"></i>
+            Logout
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-lg-4 col-md-6 mb-3">
+                <small class="text-muted d-block">Student ID</small>
+                <strong>@Student.StudentId</strong>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-3">
+                <small class="text-muted d-block">Name</small>
+                <strong>@Student.Name</strong>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-3">
+                <small class="text-muted d-block">Period</small>
+                <strong>@Student.Period</strong>
+            </div>
+            <div class="col-lg-6 col-md-6">
+                <small class="text-muted d-block">College</small>
+                <strong>@Student.CollegeName</strong>
+            </div>
+            <div class="col-lg-6 col-md-6">
+                <small class="text-muted d-block">Department</small>
+                <strong>@Student.DepartmentName</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public AuthenticationViewModel Student { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnLogout { get; set; }
+}

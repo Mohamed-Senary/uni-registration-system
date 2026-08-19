@@ -1,0 +1,31 @@
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h5 class="m-0 font-weight-bold text-blue">Student Menu</h5>
+    </div>
+    <div class="card-body">
+        <button type="button"
+                class="btn btn-primary btn-block text-left py-3"
+                disabled="@IsCheckingEligibility"
+                @onclick="OnOnlineRegistration">
+            @if (IsCheckingEligibility)
+            {
+                <i class="fas fa-sync-alt fa-spin mr-2"></i>
+                <span>Checking registration eligibility...</span>
+            }
+            else
+            {
+                <i class="fas fa-edit mr-2"></i>
+                <span>Online Registration</span>
+                <i class="fas fa-chevron-right float-right mt-1"></i>
+            }
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public bool IsCheckingEligibility { get; set; }
+
+    [Parameter]
+    public EventCallback OnOnlineRegistration { get; set; }
+}

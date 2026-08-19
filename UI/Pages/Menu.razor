@@ -1,0 +1,100 @@
+@page "/Menu"
+@attribute [Authorize]
+@using UI.Helpers
+@inject RegistrationConsumer _registrationConsumer
+@inject ReserverTokenAuthenticationStateProvider _authenticationStateProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime js
+
+<PageTitle>Student Menu</PageTitle>
+
+@if (student == null)
+{
+    <div class="text-center py-5">
+        <i class="fas fa-sync-alt fa-spin text-primary fa-2x"></i>
+    </div>
+}
+else
+{
+    <div class="row justify-content-center">
+        <div class="col-xl-10 col-12">
+            <StudentInfo Student="@student" OnLogout="@Logout" />
+            <StudentMenu IsCheckingEligibility="@isCheckingEligibility"
+                         OnOnlineRegistration="@CheckEligibility" />
+        </div>
+    </div>
+}
+
+@code {
+    private AuthenticationViewModel? student;
+    private bool isCheckingEligibility;
+
+    protected override async Task OnInitializedAsync()
+    {
+        student = await _authenticationStateProvider.GetStudentAsync();
+
+        if (student == null)
+        {
+            Navigation.NavigateTo("/Login");
+        }
+    }
+
+    private async Task CheckEligibility()
+    {
+        isCheckingEligibility = true;
+
+        try
+        {
+            var result = await _registrationConsumer.GetEligibility();
+
+            if (result == null || result.HasErrors)
+            {
+                var errors = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while checking registration eligibility.";
+
+                await js.DisplayMessage("Eligibility check failed", errors, SweetAlertMessageType.error);
+                return;
+            }
+
+            if (result.Data == null)
+            {
+                await js.DisplayMessage(
+                    "Eligibility check failed",
+                    "The eligibility response did not contain any data.",
+                    SweetAlertMessageType.error
+                );
+                return;
+            }
+
+            if (!result.Data.IsEligible)
+            {
+                var reason = string.IsNullOrWhiteSpace(result.Data.Reason)
+                    ? "You are not currently eligible for online registration."
+                    : result.Data.Reason;
+
+                await js.DisplayMessage("Online Registration", reason, SweetAlertMessageType.warning);
+                return;
+            }
+
+            Navigation.NavigateTo("/Registration");
+        }
+        catch
+        {
+            await js.DisplayMessage(
+                "Eligibility check failed",
+                "A problem occurred while checking registration eligibility.",
+                SweetAlertMessageType.error
+            );
+        }
+        finally
+        {
+            isCheckingEligibility = false;
+        }
+    }
+
+    private async Task Logout()
+    {
+        await _authenticationStateProvider.ClearAuthenticationAsync();
+        Navigation.NavigateTo("/Login");
+    }
+}

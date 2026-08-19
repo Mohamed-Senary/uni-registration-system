@@ -1,0 +1,117 @@
+@page "/Login"
+@using UI.Helpers
+@inject AuthConsumer _authConsumer
+@inject IJSRuntime js
+@inject ReserverTokenAuthenticationStateProvider _authenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Login</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-xl-5 col-lg-6 col-md-8 col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h4 class="m-0 font-weight-bold text-blue">Student Login</h4>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@model" OnValidSubmit="@SubmitLogin">
+                    <DataAnnotationsValidator />
+
+                    <div class="form-group">
+                        <label for="studentId">Student ID</label>
+                        <InputText id="studentId"
+                                   class="form-control"
+                                   @bind-Value="studentId" />
+                        @if (!string.IsNullOrEmpty(studentIdError))
+                        {
+                            <div class="validation-message">@studentIdError</div>
+                        }
+                    </div>
+
+                    <div class="form-group">
+                        <label for="pin">PIN</label>
+                        <InputText id="pin"
+                                   type="password"
+                                   class="form-control"
+                                   @bind-Value="model.Pin" />
+                        <ValidationMessage For="@(() => model.Pin)" />
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-primary btn-block"
+                            disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <i class="fas fa-sync-alt fa-spin"></i>
+                            <span> Signing in...</span>
+                        }
+                        else
+                        {
+                            <span>Login</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly LoginViewModel model = new LoginViewModel();
+    private string studentId = string.Empty;
+    private string studentIdError = string.Empty;
+    private bool isSubmitting;
+
+    private async Task SubmitLogin()
+    {
+        studentIdError = string.Empty;
+
+        if (!int.TryParse(studentId, out var parsedStudentId))
+        {
+            studentIdError = "Please enter a valid student ID.";
+            return;
+        }
+
+        model.StudentId = parsedStudentId;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await _authConsumer.Login(model);
+
+            if (result == null || result.HasErrors)
+            {
+                var errors = result?.GetErrorsForHtml()
+                    ?? "A problem occurred while signing in.";
+
+                await js.DisplayMessage("Login failed", errors, SweetAlertMessageType.error);
+                return;
+            }
+
+            if (result.Data == null || string.IsNullOrWhiteSpace(result.Data.Token))
+            {
+                await js.DisplayMessage(
+                    "Login failed",
+                    "The login response did not contain an authentication token.",
+                    SweetAlertMessageType.error
+                );
+                return;
+            }
+
+            await _authenticationStateProvider.SetAuthenticationAsync(result.Data);
+            Navigation.NavigateTo("/Menu");
+        }
+        catch
+        {
+            await js.DisplayMessage(
+                "Login failed",
+                "A problem occurred while signing in.",
+                SweetAlertMessageType.error
+            );
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

@@ -1,0 +1,135 @@
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h5 class="m-0 font-weight-bold text-blue">Timetable</h5>
+    </div>
+    <div class="card-body">
+        @if (!Registrations.Any())
+        {
+            <div class="alert alert-info mb-0" role="alert">
+                No courses are currently registered.
+            </div>
+        }
+        else if (!TimeRanges.Any())
+        {
+            <div class="alert alert-warning mb-0" role="alert">
+                The registered courses do not contain timetable information.
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered text-center mb-0">
+                    <thead class="thead-light">
+                        <tr>
+                            <th class="align-middle">Day</th>
+                            @foreach (var timeRange in TimeRanges)
+                            {
+                                <th class="align-middle text-nowrap">
+                                    @FormatTime(timeRange.StartTime)
+                                    <br />
+                                    <small>@FormatTime(timeRange.EndTime)</small>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in Days)
+                        {
+                            <tr>
+                                <th class="align-middle thead-light">@day</th>
+                                @foreach (var timeRange in TimeRanges)
+                                {
+                                    var cell = FindCell(day, timeRange);
+
+                                    if (cell.HasValue)
+                                    {
+                                        <td class="align-middle @GetCellClass(cell.Value.Registration)">
+                                            <strong>@cell.Value.Registration.CourseName</strong>
+                                            <div class="small">
+                                                Section @cell.Value.Registration.SectionId
+                                            </div>
+                                            <div class="small">
+                                                @cell.Value.TimeSlot.InstructorName
+                                            </div>
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="align-middle text-muted">—</td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<CourseRegistrationViewModel> Registrations { get; set; }
+        = Array.Empty<CourseRegistrationViewModel>();
+
+    private static readonly DayOfWeek[] Days =
+    {
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday,
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday
+    };
+
+    private IReadOnlyList<TimeRange> TimeRanges => Registrations
+        .SelectMany(registration => registration.TimeSlots)
+        .Select(timeSlot => new TimeRange(timeSlot.StartTime, timeSlot.EndTime))
+        .Distinct()
+        .OrderBy(timeRange => timeRange.StartTime)
+        .ThenBy(timeRange => timeRange.EndTime)
+        .ToList();
+
+    private (
+        CourseRegistrationViewModel Registration,
+        TimeSlotViewModel TimeSlot
+    )? FindCell(DayOfWeek day, TimeRange timeRange)
+    {
+        foreach (var registration in Registrations)
+        {
+            var timeSlot = registration.TimeSlots.FirstOrDefault(slot =>
+                slot.Day == day
+                && slot.StartTime == timeRange.StartTime
+                && slot.EndTime == timeRange.EndTime
+            );
+
+            if (timeSlot != null)
+            {
+                return (registration, timeSlot);
+            }
+        }
+
+        return null;
+    }
+
+    private string GetCellClass(CourseRegistrationViewModel registration)
+    {
+        var index = Registrations.ToList().IndexOf(registration);
+
+        return (index % 4) switch
+        {
+            0 => "table-info",
+            1 => "table-success",
+            2 => "table-warning",
+            _ => "table-primary"
+        };
+    }
+
+    private static string FormatTime(TimeSpan time)
+    {
+        return DateTime.Today.Add(time).ToString("hh:mm tt");
+    }
+
+    private sealed record TimeRange(TimeSpan StartTime, TimeSpan EndTime);
+}
